@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Голосовой ТехСпек</string>
-    <string name="record_hint">Нажмите кнопку и опишите идею своими словами</string>
+    <string name="app_name">GHOST FOX — ТехСпек Про</string>
+    <string name="record_hint">Нажмите на логотип и опишите идею своими словами</string>
     <string name="recognized_title">Распознанный текст</string>
     <string name="spec_title">Готовое техническое задание</string>
     <string name="copy">Копировать</string>
@@ -11,4 +11,6 @@
     <string name="delete">Удалить</string>
     <string name="listening">Слушаю…</string>
     <string name="empty_history">Пока ничего не сохранено</string>
+    <string name="assistant">ИИ-помощник</string>
+    <string name="settings">Настройки ИИ</string>
 </resources>

@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 sealed interface Screen {
     data object Main : Screen
     data object History : Screen
+    data object Assistant : Screen
 }
 
 data class MainUiState(
