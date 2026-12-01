@@ -14,11 +14,76 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class AiSettings(
-    val baseUrl: String = "https://api.vsegpt.ru/v1",
+    val providerId: String = "openrouter",
+    val baseUrl: String = "https://openrouter.ai/api/v1",
     val apiKey: String = "",
-    val model: String = "openai/gpt-4o-mini",
+    val model: String = "deepseek/deepseek-chat-v3-0324:free",
     val webSearchEnabled: Boolean = true
 )
+
+data class AiProvider(
+    val id: String,
+    val name: String,
+    val baseUrl: String,
+    val defaultModel: String,
+    val note: String
+)
+
+object AiProviders {
+    val all: List<AiProvider> = listOf(
+        AiProvider(
+            id = "openrouter",
+            name = "OpenRouter (бесплатные модели)",
+            baseUrl = "https://openrouter.ai/api/v1",
+            defaultModel = "deepseek/deepseek-chat-v3-0324:free",
+            note = "Работает из России без VPN. Модели с суффиксом :free бесплатны (лимит ~50–1000 запросов в сутки). Регистрация по e-mail без карты."
+        ),
+        AiProvider(
+            id = "deepseek",
+            name = "DeepSeek (официальный API)",
+            baseUrl = "https://api.deepseek.com/v1",
+            defaultModel = "deepseek-chat",
+            note = "Китайский провайдер, доступен из России без VPN. При регистрации дарит бесплатные токены, дальше очень дёшево. Модели: deepseek-chat, deepseek-reasoner."
+        ),
+        AiProvider(
+            id = "groq",
+            name = "Groq (бесплатный тариф)",
+            baseUrl = "https://api.groq.com/openai/v1",
+            defaultModel = "llama-3.3-70b-versatile",
+            note = "Бесплатный лимит запросов в сутки, очень быстрые open-source модели (Llama, Qwen). Ключ на console.groq.com."
+        ),
+        AiProvider(
+            id = "mistral",
+            name = "Mistral AI (бесплатный тариф)",
+            baseUrl = "https://api.mistral.ai/v1",
+            defaultModel = "mistral-small-latest",
+            note = "Французский провайдер, есть бесплатный экспериментальный тариф. Ключ на console.mistral.ai."
+        ),
+        AiProvider(
+            id = "vsegpt",
+            name = "VseGPT (Россия, рубли)",
+            baseUrl = "https://api.vsegpt.ru/v1",
+            defaultModel = "openai/gpt-4o-mini",
+            note = "Российский агрегатор: доступ к GPT, Claude, DeepSeek, оплата рублями. Есть пробные токены при регистрации."
+        ),
+        AiProvider(
+            id = "proxyapi",
+            name = "ProxyAPI (Россия, рубли)",
+            baseUrl = "https://api.proxyapi.ru/openai/v1",
+            defaultModel = "gpt-4o-mini",
+            note = "Российский агрегатор OpenAI/Anthropic, оплата рублями по счёту или карте РФ."
+        ),
+        AiProvider(
+            id = "custom",
+            name = "Свой сервер (OpenAI-совместимый)",
+            baseUrl = "",
+            defaultModel = "",
+            note = "Любой сервер с эндпоинтом /chat/completions: локальный llama.cpp/Ollama, свой прокси и т.п."
+        )
+    )
+
+    fun byId(id: String): AiProvider = all.firstOrNull { it.id == id } ?: all.first()
+}
 
 data class AiUiMessage(
     val role: String,
@@ -43,21 +108,37 @@ class AiViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<AiUiState> = _uiState.asStateFlow()
 
     private fun loadSettings(): AiSettings = AiSettings(
+        providerId = prefs.getString(KEY_PROVIDER, null) ?: AiSettings().providerId,
         baseUrl = prefs.getString(KEY_BASE_URL, null) ?: AiSettings().baseUrl,
         apiKey = prefs.getString(KEY_API_KEY, "") ?: "",
         model = prefs.getString(KEY_MODEL, null) ?: AiSettings().model,
         webSearchEnabled = prefs.getBoolean(KEY_WEB_SEARCH, true)
     )
 
+    fun selectProvider(provider: AiProvider) {
+        val updated = _uiState.value.settings.copy(
+            providerId = provider.id,
+            baseUrl = provider.baseUrl,
+            model = provider.defaultModel
+        )
+        persist(updated)
+        _uiState.value = _uiState.value.copy(settings = updated)
+    }
+
     fun updateSettings(transform: (AiSettings) -> AiSettings) {
         val updated = transform(_uiState.value.settings)
-        prefs.edit()
-            .putString(KEY_BASE_URL, updated.baseUrl)
-            .putString(KEY_API_KEY, updated.apiKey)
-            .putString(KEY_MODEL, updated.model)
-            .putBoolean(KEY_WEB_SEARCH, updated.webSearchEnabled)
-            .apply()
+        persist(updated)
         _uiState.value = _uiState.value.copy(settings = updated)
+    }
+
+    private fun persist(settings: AiSettings) {
+        prefs.edit()
+            .putString(KEY_PROVIDER, settings.providerId)
+            .putString(KEY_BASE_URL, settings.baseUrl)
+            .putString(KEY_API_KEY, settings.apiKey)
+            .putString(KEY_MODEL, settings.model)
+            .putBoolean(KEY_WEB_SEARCH, settings.webSearchEnabled)
+            .apply()
     }
 
     fun toggleSettings(show: Boolean) {
@@ -152,6 +233,7 @@ class AiViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private companion object {
+        const val KEY_PROVIDER = "provider"
         const val KEY_BASE_URL = "base_url"
         const val KEY_API_KEY = "api_key"
         const val KEY_MODEL = "model"

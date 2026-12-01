@@ -28,6 +28,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -52,6 +55,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.techspecvoice.AiProvider
+import com.example.techspecvoice.AiProviders
 import com.example.techspecvoice.AiViewModel
 import com.example.techspecvoice.ui.MatrixRain
 import com.example.techspecvoice.ui.theme.NeonGreen
@@ -240,13 +245,20 @@ private fun ChatBubble(role: String, content: String, sources: List<String>) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AiSettingsDialog(viewModel: AiViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var baseUrl by remember(state.showSettings) { mutableStateOf(state.settings.baseUrl) }
+    val selectedProvider = AiProviders.byId(state.settings.providerId)
+    var baseUrl by remember(state.showSettings, state.settings.providerId) {
+        mutableStateOf(state.settings.baseUrl)
+    }
     var apiKey by remember(state.showSettings) { mutableStateOf(state.settings.apiKey) }
-    var model by remember(state.showSettings) { mutableStateOf(state.settings.model) }
+    var model by remember(state.showSettings, state.settings.providerId) {
+        mutableStateOf(state.settings.model)
+    }
     var webSearch by remember(state.showSettings) { mutableStateOf(state.settings.webSearchEnabled) }
+    var providerMenuOpen by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = { viewModel.toggleSettings(false) },
@@ -254,29 +266,68 @@ private fun AiSettingsDialog(viewModel: AiViewModel) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Помощник работает с любым OpenAI-совместимым сервером. " +
-                        "Для России без VPN подойдут: api.vsegpt.ru/v1, api.proxyapi.ru/openai/v1 " +
-                        "или локальный сервер. Ключ хранится только на устройстве.",
+                    text = "Выберите провайдера и вставьте его API-ключ. " +
+                        "Все провайдеры из списка доступны из России без VPN. " +
+                        "Ключ хранится только на устройстве.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                ExposedDropdownMenuBox(
+                    expanded = providerMenuOpen,
+                    onExpandedChange = { providerMenuOpen = it }
+                ) {
+                    OutlinedTextField(
+                        value = selectedProvider.name,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Провайдер") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = providerMenuOpen)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = providerMenuOpen,
+                        onDismissRequest = { providerMenuOpen = false }
+                    ) {
+                        AiProviders.all.forEach { provider ->
+                            DropdownMenuItem(
+                                text = { Text(provider.name) },
+                                onClick = {
+                                    providerMenuOpen = false
+                                    viewModel.selectProvider(provider)
+                                }
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = selectedProvider.note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NeonGreen
                 )
                 OutlinedTextField(
                     value = baseUrl,
                     onValueChange = { baseUrl = it },
                     label = { Text("Базовый URL") },
-                    singleLine = true
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = apiKey,
                     onValueChange = { apiKey = it },
                     label = { Text("API-ключ") },
-                    singleLine = true
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = model,
                     onValueChange = { model = it },
                     label = { Text("Модель") },
-                    singleLine = true
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = webSearch, onCheckedChange = { webSearch = it })
